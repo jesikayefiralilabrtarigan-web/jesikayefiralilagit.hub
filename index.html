@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KorosiLab - Kalkulator Korosi</title>
+<style>
+  :root{
+    --bg:#0b1020; --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.12);
+    --text:#eef2ff; --muted:#a5adcb; --rust:#ff7a45; --gold:#ffc857; --teal:#2ee6c5;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif;color:var(--text);min-height:100vh;
+    background:radial-gradient(circle at 15% 10%,#3a1c3f 0,transparent 45%),
+               radial-gradient(circle at 85% 80%,#0d3b4a 0,transparent 45%),var(--bg);
+    padding:32px 16px;overflow-x:hidden;
+  }
+  .bubble{position:fixed;bottom:-60px;border-radius:50%;border:1px solid rgba(46,230,197,.35);
+    background:rgba(46,230,197,.07);animation:rise linear infinite;pointer-events:none;z-index:0}
+  @keyframes rise{to{transform:translateY(-115vh)}}
+  main{max-width:760px;margin:auto;position:relative;z-index:1}
+  header{text-align:center;margin-bottom:24px}
+  .logo{font-size:52px;display:inline-block;animation:float 3s ease-in-out infinite}
+  @keyframes float{50%{transform:translateY(-8px)}}
+  h1{font-size:clamp(28px,6vw,44px);background:linear-gradient(90deg,var(--rust),var(--gold),var(--teal));
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  header p{color:var(--muted);margin-top:6px}
+  nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:20px}
+  nav button{background:var(--card);color:var(--muted);border:1px solid var(--line);
+    padding:10px 16px;border-radius:999px;cursor:pointer;font-size:14px;transition:.25s}
+  nav button:hover{color:var(--text);transform:translateY(-2px)}
+  nav button.active{background:linear-gradient(90deg,var(--rust),var(--gold));color:#24120a;font-weight:700;border-color:transparent}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px;
+    backdrop-filter:blur(12px);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  .panel{display:none;animation:fade .4s}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(10px)}}
+  h2{font-size:20px;margin-bottom:8px}
+  .formula{font-family:Consolas,monospace;background:rgba(0,0,0,.3);border-left:4px solid var(--teal);
+    padding:10px 14px;border-radius:8px;margin-bottom:18px;font-size:14px;color:var(--teal)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+  label{display:block;font-size:13px;color:var(--muted)}
+  input,select{width:100%;margin-top:6px;padding:12px;border-radius:10px;border:1px solid var(--line);
+    background:#141a30;color:var(--text);font-size:15px;outline:none}
+  input:focus,select:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,200,87,.2)}
+  .calc{width:100%;margin-top:18px;padding:14px;border:0;border-radius:12px;cursor:pointer;
+    font-weight:700;font-size:16px;color:#06211c;background:linear-gradient(90deg,var(--teal),#7cf7a8);transition:.2s}
+  .calc:hover{transform:translateY(-2px);box-shadow:0 10px 25px rgba(46,230,197,.35)}
+  .result{margin-top:18px;padding:18px;border-radius:14px;background:rgba(0,0,0,.28);text-align:center;display:none}
+  .result.show{display:block;animation:fade .4s}
+  .big{font-size:clamp(26px,6vw,38px);font-weight:800;color:var(--gold)}
+  .sub{color:var(--muted);margin-top:4px;line-height:1.6}
+  .badge{display:inline-block;margin-top:10px;padding:6px 16px;border-radius:999px;font-weight:700;color:#111}
+  .bar{height:12px;border-radius:99px;margin-top:16px;position:relative;
+    background:linear-gradient(90deg,#4ade80,#facc15,#fb923c,#ef4444)}
+  .pin{position:absolute;top:-5px;width:6px;height:22px;border-radius:4px;background:#fff;
+    transform:translateX(-50%);transition:left .8s}
+  .error{color:#ff8b8b;font-weight:600}
+  footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px;line-height:1.6}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="logo">⚗️</div>
+    <h1>KorosiLab</h1>
+    <p>Kalkulator korosi interaktif untuk belajar kimia</p>
+  </header>
+
+  <nav>
+    <button class="active" data-tab="berat">⚖️ Kehilangan Berat</button>
+    <button data-tab="elektro">⚡ Elektrokimia</button>
+    <button data-tab="umur">⏳ Sisa Umur</button>
+    <button data-tab="galvani">🔋 Sel Galvani</button>
+  </nav>
+
+  <div class="card">
+    <section class="panel active" id="berat">
+      <h2>Metode Kehilangan Berat</h2>
+      <div class="formula">CR = (K × W) / (A × t × ρ)</div>
+      <div class="grid">
+        <label>Material<select class="material" data-target="w-rho"></select></label>
+        <label>Massa jenis ρ (g/cm³)<input id="w-rho" inputmode="decimal"></label>
+        <label>Massa awal (g)<input id="w-awal" inputmode="decimal" placeholder="contoh: 25,500"></label>
+        <label>Massa akhir (g)<input id="w-akhir" inputmode="decimal" placeholder="contoh: 25,250"></label>
+        <label>Luas permukaan A (cm²)<input id="w-luas" inputmode="decimal" placeholder="contoh: 20"></label>
+        <label>Waktu paparan t (jam)<input id="w-waktu" inputmode="decimal" placeholder="contoh: 720"></label>
+      </div>
+      <button class="calc" onclick="hitungBerat()">Hitung Laju Korosi</button>
+      <div class="result" id="r-berat"></div>
+    </section>
+
+    <section class="panel" id="elektro">
+      <h2>Metode Elektrokimia (Hukum Faraday)</h2>
+      <div class="formula">CR (mm/tahun) = 0,00327 × i_corr × EW / ρ</div>
+      <div class="grid">
+        <label>Material<select class="material" data-target="e-rho" data-ew="e-ew"></select></label>
+        <label>Rapat arus korosi i_corr (µA/cm²)<input id="e-i" inputmode="decimal" placeholder="contoh: 10"></label>
+        <label>Berat ekuivalen EW (g/ek)<input id="e-ew" inputmode="decimal"></label>
+        <label>Massa jenis ρ (g/cm³)<input id="e-rho" inputmode="decimal"></label>
+      </div>
+      <button class="calc" onclick="hitungElektro()">Hitung Laju Korosi</button>
+      <div class="result" id="r-elektro"></div>
+    </section>
+
+    <section class="panel" id="umur">
+      <h2>Perkiraan Sisa Umur Material</h2>
+      <div class="formula">Sisa umur = (tebal sekarang − tebal minimum) / CR</div>
+      <div class="grid">
+        <label>Tebal sekarang (mm)<input id="u-kini" inputmode="decimal" placeholder="contoh: 8"></label>
+        <label>Tebal minimum aman (mm)<input id="u-min" inputmode="decimal" placeholder="contoh: 5"></label>
+        <label>Laju korosi (mm/tahun)<input id="u-cr" inputmode="decimal" placeholder="contoh: 0,15"></label>
+      </div>
+      <button class="calc" onclick="hitungUmur()">Hitung Sisa Umur</button>
+      <div class="result" id="r-umur"></div>
+    </section>
+
+    <section class="panel" id="galvani">
+      <h2>Korosi Galvani</h2>
+      <div class="formula">E°sel = E°katode − E°anode</div>
+      <div class="grid">
+        <label>Logam pertama<select class="logam" id="g-a"></select></label>
+        <label>Logam kedua<select class="logam" id="g-b"></select></label>
+      </div>
+      <button class="calc" onclick="hitungGalvani()">Cek Logam yang Terkorosi</button>
+      <div class="result" id="r-galvani"></div>
+    </section>
+  </div>
+
+  <footer>
+    Gunakan koma atau titik untuk desimal, tanpa pemisah ribuan.<br>
+    Hasil untuk keperluan belajar. Perhitungan mengasumsikan korosi merata.
+  </footer>
+</main>
+
+<script>
+// nama: [massa jenis (g/cm3), berat ekuivalen (g/ek)]
+const material = {
+  "Baja karbon (Fe)": [7.86, 27.92],
+  "Stainless steel 304": [7.94, 25.12],
+  "Stainless steel 316": [8.00, 25.50],
+  "Aluminium": [2.70, 8.99],
+  "Tembaga": [8.96, 31.77],
+  "Seng": [7.13, 32.69],
+  "Nikel": [8.90, 29.35],
+  "Magnesium": [1.74, 12.15],
+  "Timbal": [11.34, 103.6]
+};
+
+// potensial reduksi standar (volt, 25 °C)
+const potensial = {
+  "Magnesium (Mg)": -2.37, "Aluminium (Al)": -1.66, "Seng (Zn)": -0.76,
+  "Besi (Fe)": -0.44, "Nikel (Ni)": -0.25, "Timah (Sn)": -0.14,
+  "Timbal (Pb)": -0.13, "Tembaga (Cu)": 0.34, "Perak (Ag)": 0.80, "Emas (Au)": 1.50
+};
+
+const $ = id => document.getElementById(id);
+
+// membaca angka; menerima koma maupun titik desimal
+function angka(id){
+  const s = $(id).value.trim().replace(",", ".");
+  return s === "" ? NaN : Number(s);
+}
+
+const format = n => n !== 0 && Math.abs(n) < 0.001
+  ? n.toExponential(3).replace(".", ",")
+  : n.toLocaleString("id-ID", {maximumFractionDigits: 4});
+
+function tampil(id, html){
+  const el = $(id);
+  el.classList.remove("show");
+  void el.offsetWidth; // ulangi animasi
+  el.innerHTML = html;
+  el.classList.add("show");
+}
+
+const galat = (id, pesan) => tampil(id, `<p class="error">⚠️ ${pesan}</p>`);
+
+// klasifikasi ketahanan korosi (Fontana), dalam mpy
+function kelas(mpy){
+  if (mpy < 1)    return ["Luar biasa", "#4ade80"];
+  if (mpy < 5)    return ["Sangat baik", "#86efac"];
+  if (mpy < 20)   return ["Baik", "#facc15"];
+  if (mpy < 50)   return ["Cukup", "#fbbf24"];
+  if (mpy <= 200) return ["Buruk", "#fb923c"];
+  return ["Tidak dapat diterima", "#f87171"];
+}
+
+function hasilLaju(id, mm, mpy, tambahan = ""){
+  const [nama, warna] = kelas(mpy);
+  const posisi = Math.min(100, Math.max(0, (Math.log10(mpy + 1) / Math.log10(201)) * 100));
+  tampil(id, `
+    <div class="big">${format(mm)} mm/tahun</div>
+    <p class="sub">${format(mpy)} mpy ${tambahan}</p>
+    <span class="badge" style="background:${warna}">Ketahanan: ${nama}</span>
+    <div class="bar"><div class="pin" style="left:${posisi}%"></div></div>`);
+}
+
+function hitungBerat(){
+  const [awal, akhir, luas, waktu, rho] =
+    ["w-awal", "w-akhir", "w-luas", "w-waktu", "w-rho"].map(angka);
+  if (![awal, akhir, luas, waktu, rho].every(Number.isFinite))
+    return galat("r-berat", "Isi semua kolom dengan angka.");
+  if (awal <= 0 || akhir < 0 || luas <= 0 || waktu <= 0 || rho <= 0)
+    return galat("r-berat", "Nilai harus positif.");
+  if (akhir > awal)
+    return galat("r-berat", "Massa akhir tidak boleh lebih besar dari massa awal.");
+  const W = awal - akhir;
+  const dasar = W / (luas * waktu * rho);
+  hasilLaju("r-berat", 87600 * dasar, 3450000 * dasar, `• kehilangan massa ${format(W)} g`);
+}
+
+function hitungElektro(){
+  const [i, ew, rho] = ["e-i", "e-ew", "e-rho"].map(angka);
+  if (![i, ew, rho].every(Number.isFinite))
+    return galat("r-elektro", "Isi semua kolom dengan angka.");
+  if (i < 0 || ew <= 0 || rho <= 0)
+    return galat("r-elektro", "Nilai harus positif.");
+  const dasar = i * ew / rho;
+  hasilLaju("r-elektro", 0.00327 * dasar, 0.1288 * dasar);
+}
+
+function hitungUmur(){
+  const [kini, min, cr] = ["u-kini", "u-min", "u-cr"].map(angka);
+  if (![kini, min, cr].every(Number.isFinite))
+    return galat("r-umur", "Isi semua kolom dengan angka.");
+  if (kini <= 0 || min < 0 || cr <= 0)
+    return galat("r-umur", "Tebal dan laju korosi harus positif.");
+  if (kini <= min)
+    return tampil("r-umur", `<p class="error">🚨 Tebal sudah mencapai batas minimum. Perlu diganti atau diperiksa.</p>`);
+  tampil("r-umur", `
+    <div class="big">${format((kini - min) / cr)} tahun</div>
+    <p class="sub">Sisa tebal yang boleh terkorosi: ${format(kini - min)} mm</p>`);
+}
+
+function hitungGalvani(){
+  const a = $("g-a").value, b = $("g-b").value;
+  if (a === b) return galat("r-galvani", "Pilih dua logam yang berbeda.");
+  const [anode, katode] = potensial[a] < potensial[b] ? [a, b] : [b, a];
+  const sel = potensial[katode] - potensial[anode];
+  tampil("r-galvani", `
+    <div class="big">E°sel = ${format(sel)} V</div>
+    <p class="sub">🔥 <b>${anode}</b> menjadi <b>anode</b> (terkorosi)<br>
+    🛡️ <b>${katode}</b> menjadi <b>katode</b> (terlindungi)<br>
+    <small>Berdasarkan potensial standar. Kondisi nyata (misalnya lapisan pasif) bisa berbeda.</small></p>`);
+}
+
+// isi pilihan material dan logam
+document.querySelectorAll(".material").forEach(sel => {
+  Object.keys(material).forEach(n => sel.add(new Option(n, n)));
+  const isi = () => {
+    const [rho, ew] = material[sel.value];
+    $(sel.dataset.target).value = rho;
+    if (sel.dataset.ew) $(sel.dataset.ew).value = ew;
+  };
+  sel.addEventListener("change", isi);
+  isi();
+});
+document.querySelectorAll(".logam").forEach(sel =>
+  Object.keys(potensial).forEach(n => sel.add(new Option(n, n))));
+$("g-a").value = "Besi (Fe)";
+$("g-b").value = "Tembaga (Cu)";
+
+// pindah tab
+document.querySelectorAll("nav button").forEach(btn => btn.addEventListener("click", () => {
+  document.querySelectorAll("nav button, .panel").forEach(el => el.classList.remove("active"));
+  btn.classList.add("active");
+  $(btn.dataset.tab).classList.add("active");
+}));
+
+// animasi gelembung
+for (let i = 0; i < 18; i++){
+  const b = document.createElement("div");
+  b.className = "bubble";
+  const ukuran = 8 + Math.random() * 40;
+  b.style.cssText = `width:${ukuran}px;height:${ukuran}px;left:${Math.random()*95}%;
+    animation-duration:${8 + Math.random()*14}s;animation-delay:-${Math.random()*20}s`;
+  document.body.appendChild(b);
+}
+</script>
+</body>
+</html>
